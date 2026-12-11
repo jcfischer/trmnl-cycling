@@ -8,8 +8,12 @@ speed. The footer shows the older of the two model updates in local time.
 
 ## Install
 
-Run the following from the repository root and [import the archive](https://help.trmnl.com/en/articles/10542599-importing-and-exporting-private-plugins)
-as a private plugin.
+[Download bike-or-train.zip](https://github.com/jcfischer/trmnl-cycling/releases/latest/download/bike-or-train.zip)
+and [import it into TRMNL](https://help.trmnl.com/en/articles/10542599-importing-and-exporting-private-plugins)
+as a private plugin. You can upload the [bike and train icon](assets/bike-or-train.svg)
+separately on the plugin settings page.
+
+To build the import ZIP from source, run this command in the repository root.
 
 ```sh
 zip -j bike-or-train.zip src/settings.yml src/*.liquid
