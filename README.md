@@ -17,8 +17,12 @@ zip -j bike-or-train.zip src/settings.yml src/*.liquid
 
 Replace the two Zürich landmarks with points near your home and workplace.
 TRMNL sends these coordinates to MET Norway. For privacy, use nearby landmarks
-and keep the precision to four decimal places or fewer. Set your TRMNL time
-zone to the commute location. Enter local times in 24-hour HH:MM format.
+and keep the precision to four decimal places or fewer. The plugin estimates the
+home time zone locally from the forecast coordinates. Near a border or on
+an island, enter an IANA name such as `Asia/Singapore` in the override field
+if the estimate is wrong. Leave it blank for automatic detection. Both
+departures and the forecast update use home time regardless of the device
+time zone. Enter local times in 24-hour HH:MM format.
 The ride home must start later on the same day.
 
 ## How to read the display
@@ -29,23 +33,25 @@ days replaces that schedule. Select all seven to commute daily.
 Before the morning departure, both legs determine the recommendation.
 Afterwards, the display compares departures up to two hours either side
 of the planned return in one-hour steps. It excludes past departures,
-freezing conditions, strong winds and heavy precipitation. It prefers
+conditions outside your temperature, wind and precipitation limits. It prefers
 less precipitation, then lighter wind, then the time closest to the plan.
 After the planned return it previews the next scheduled day.
 
-On Saturdays and Sundays without a commute, the display looks for two
-consecutive hours near home between 08:00 and 18:00 local time. It checks
-daylight at the start, midpoint and end using the home coordinates and
+On Saturdays and Sundays without a commute, the display looks for a
+ride near home between 08:00 and 18:00 local time. Choose one to four
+consecutive hours (default two). The plugin checks daylight at the start
+and midpoint of each hour and at the finish using the home coordinates and
 [NOAA solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF).
 The estimate assumes a level horizon. Nearby mountains and buildings can
 shorten actual daylight. Commute times are independent of daylight.
 
-The display ranks suitable daylight windows by total precipitation and
-then peak hourly wind. The full screen highlights both recommended hours
-on a single timeline with up to two adjacent hours on either side.
-If no window qualifies, the display shows the first available daylight
-pair, or the first available forecast pair when daylight is too short,
-and suggests skipping the ride. After 16:00 it previews the next day.
+Every hour must meet the weather limits. The plugin ranks qualifying
+windows by total precipitation and then peak hourly wind. Cards show the
+first and last hours of the ride. A one-hour ride has one card. The full
+timeline highlights all selected hours. If no window qualifies, the
+display explains the first failed limit in the driest daylight candidate
+or reports insufficient daylight. After the last possible start time
+(18:00 minus the selected duration), it previews the next scheduled day.
 
 A pending leg lies beyond the hourly forecast range. The recommendation
 waits until both upcoming rides are covered. The full screen also shows
@@ -59,12 +65,21 @@ of the direction of travel is a headwind. The opposite sector is a tailwind.
 Other directions are crosswinds. Arrows show where the wind blows relative
 to the bike, with the rider facing up. Speeds below 4 km/h count as calm.
 
-The advice uses illustrative thresholds, in order of priority. It suggests
-the train for temperatures at or below 0°C, wind from 35 km/h or precipitation
-from 2 mm. It suggests a jacket for lighter precipitation, then allows
-extra time for headwinds from 20 km/h. Temperatures and wind speeds are
-rounded for these comparisons. A missing required forecast or a model update
-older than 12 hours suppresses advice when the template renders.
+## Weather preferences
+
+These preferences apply to commute and recreational forecasts.
+
+| Preference | Default | A ride is excluded when |
+| --- | --- | --- |
+| Minimum temperature | 0°C | Temperature is at or below the minimum |
+| Maximum temperature | 32°C | Temperature exceeds the maximum |
+| Hourly precipitation | 2 mm | Precipitation reaches the limit. Zero allows dry hours only |
+| Wind speed | 35 km/h | Wind reaches the limit |
+
+The plugin compares rounded temperatures and wind speeds. It suggests a
+jacket for lighter precipitation and extra time for headwinds from 20 km/h.
+Missing required data or a model update older than 12 hours suppresses
+advice at render time.
 
 ## Development
 
@@ -81,3 +96,13 @@ under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The plugin selects departure hours, converts units and derives wind labels
 and advice. Review the [API terms](https://api.met.no/doc/TermsOfService)
 and update the identifying user agent if publishing your own fork.
+
+## Time zone data
+
+Shared Liquid includes the `tzlookup` function from
+[@photostructure/tz-lookup 11.8.0](https://www.npmjs.com/package/@photostructure/tz-lookup/v/11.8.0)
+under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), with the
+CommonJS export removed. It uses approximate boundaries from
+[Timezone Boundary Builder](https://github.com/evansiroky/timezone-boundary-builder)
+based on [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+No separate time zone request leaves the renderer.

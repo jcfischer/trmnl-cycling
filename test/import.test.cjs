@@ -9,3 +9,8 @@ test('TRMNL import description is under 35 characters', () => {
   ]))
   assert.ok(length < 35, `Description too long (${length} characters)`)
 })
+
+test('shared template including offline zone lookup fits the TRMNL import limit', () => {
+  const bytes = require('node:fs').statSync(require.resolve('../src/shared.liquid')).size
+  assert.ok(bytes < 100000, String(bytes))
+})

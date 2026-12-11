@@ -157,3 +157,46 @@ test('a dry hour before Zürich sunrise cannot start the ride', () => {
   const result = forecast(home,null,['07:30','17:30'],'Europe/Zurich',Date.parse('2026-12-12T06:00Z'))
   assert.equal(result.headline,'Ride 09:00–11:00')
 })
+
+test('home coordinates resolve local departure hours and manual override wins', () => {
+  function run(lat,lon,offset,override = '') {
+    const slot = hour => String(hour-offset).padStart(2,'0')
+    const home = point(lat,slot(8))
+    home.geometry.coordinates[0] = lon
+    return forecast(home,point(lat+1,slot(16)),['08:30','16:30'],override,
+      Date.parse('2026-03-29T00:10Z'),'Sunday')
+  }
+  const singapore = run(1.3521,103.8198,8)
+  assert.equal(singapore.zone,'Asia/Singapore')
+  assert.equal(singapore.rides[0].time,'08:00')
+  assert.equal(run(25.2048,55.2708,4).zone,'Asia/Dubai')
+  assert.equal(run(1.3521,103.8198,4,'Asia/Dubai').zone,'Asia/Dubai')
+  assert.throws(()=>run(1.3521,103.8198,8,'Unknown/Zone'),/home time zone/)
+})
+
+test('personal thresholds apply to both commute legs and preserve zero rain', () => {
+  const run = (prefs,temp=20,rain=0) => forecast(point(47,'05'),point(48,'15',90,5,rain,temp),
+    ['07:30','17:30'],'Europe/Zurich',Date.parse('2026-03-29T00:10Z'),'Sunday',prefs)
+  assert.equal(run({},32).mode,'Bike')
+  assert.equal(run({},33).reason,'Too hot')
+  assert.equal(run({maxTemp:19}).mode,'Train')
+  assert.equal(run({minTemp:10}).reason,'Too cold')
+  assert.equal(run({maxWind:18}).reason,'Strong winds')
+  assert.equal(run({maxRain:0}).mode,'Bike')
+  assert.equal(run({maxRain:0},20,0.1).reason,'Too much rain')
+  assert.equal(run({maxRain:3},20,2).mode,'Bike')
+  assert.throws(()=>run({maxTemp:10,minTemp:10}),/ride settings/)
+  assert.throws(()=>run({duration:1.5}),/ride settings/)
+})
+
+test('recreational rides check every hour, including the middle of a longer ride', () => {
+  const home = point(47,'08')
+  home.properties.timeseries = ['08','09','10','11'].map(t=>point(47,t).properties.timeseries[0])
+  const run = duration => forecast(home,null,['07:30','17:30'],'Europe/Zurich',Date.parse('2026-03-29T00:10Z'),'',{duration})
+  assert.equal(run(1).rides.length,1)
+  assert.equal(run(4).headline,'Ride 10:00–14:00')
+  home.properties.timeseries[1].data.next_1_hours.details.precipitation_amount=3
+  assert.equal(run(4).reason,'Heavy precipitation')
+  assert.equal(run(3).mode,'')
+  assert.equal(run(2).headline,'Ride 12:00–14:00')
+})
