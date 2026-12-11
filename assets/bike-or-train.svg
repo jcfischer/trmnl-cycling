@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <title>Bike or Train?</title>
+  <path fill-rule="evenodd" d="M12 20V11Q12 2 24 2H40Q52 2 52 11V20Q52 25 47 25H17Q12 25 12 20ZM17 10V17H30V10ZM34 10V17H47V10ZM27 5V7H37V5ZM17 20V22.5H23V20ZM41 20V22.5H47V20Z"/>
+  <g fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="13" cy="50" r="10"/>
+    <circle cx="51" cy="50" r="10"/>
+    <path d="M13 50L25 36H45L33 50H13ZM33 50L22 31M17 31H27M51 50L43 31H37"/>
+  </g>
+</svg>
