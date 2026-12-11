@@ -1,31 +1,57 @@
 # Bike or Train?
 
-Compare the ride to work with the ride home. All four layouts show a fixed example.
-The advice is illustrative. No live forecasts or location requests yet.
+This TRMNL recipe compares the forecast at home when you leave for work
+with the forecast at work when you leave for home. It polls hourly without
+an API key. Each card shows temperature, forecast precipitation in millimetres
+for the hour containing departure, wind relative to the ride and total wind
+speed. The footer shows the older of the two model updates in local time.
 
-## Preview
+## Install
 
-Install [trmnlp](https://github.com/usetrmnl/trmnlp) and run these commands from the repository root.
+Run the following from the repository root and [import the archive](https://help.trmnl.com/en/articles/10542599-importing-and-exporting-private-plugins)
+as a private plugin.
 
 ```sh
-trmnlp lint
-trmnlp serve
+zip -j bike-or-train.zip src/settings.yml src/*.liquid
 ```
 
-Open [the local preview](http://localhost:4567). Check that both departure times and
-the sample label fit in every layout. Check monochrome and color devices.
+Replace the two Zürich landmarks with points near your home and workplace.
+TRMNL sends these coordinates to MET Norway. For privacy, use nearby landmarks
+and keep the precision to four decimal places or fewer. Set your TRMNL time
+zone to the commute location. Enter local times in 24-hour HH:MM format.
+The ride home must start later on the same day.
 
-## Template conventions
+## How to read the display
 
-Follow the [Framework v3 guide](https://trmnl.com/framework/docs/3.4/v3_upgrade_guide)
-and [TRMNL template guidance](https://github.com/usetrmnl/trmnl-agent-skills).
-Use framework classes, keep the layout and title bar as siblings, and let TRMNL supply
-the view wrapper. Shared Liquid runs before each layout. The settings follow the
-latest framework release. Recheck all four views after upgrades.
+The display covers every day, including weekends. After the first departure,
+only the return affects advice. After the second, both cards switch to tomorrow.
+Forecasts use the hour starting on the UTC hour boundary containing the ride.
+They describe the departure points, not road conditions along the route.
 
-## First live version
+Wind direction refers to where wind comes from. The plugin estimates a straight
+line between the points and reverses it for the trip home. Wind within 45°
+of the direction of travel is a headwind. The opposite sector is a tailwind.
+Other directions are crosswinds. Speeds below 4 km/h count as calm.
 
-Choose a forecast provider that permits commercial use. Use local departure times
-for both legs, reverse the commute bearing for the trip home, and show when the
-forecast was updated. Replace the sample advice with a computed recommendation.
-If data is missing or stale, show that explicitly and suppress the recommendation.
+The advice uses illustrative thresholds, in order of priority. It suggests
+the train from 2 mm of precipitation or 35 km/h of wind, flags temperatures
+at or below 0°C, suggests a jacket for lighter precipitation, then allows
+extra time for headwinds from 20 km/h. Temperatures and wind speeds are
+rounded for these comparisons. A missing required forecast or a model update
+older than 12 hours suppresses advice when the template renders.
+
+## Development
+
+Run `node --test test/*.cjs` for the forecast checks. With
+[trmnlp](https://github.com/usetrmnl/trmnlp) installed, run `trmnlp lint`
+and `trmnlp serve`. Check the four sizes at http://localhost:4567.
+The [two polling URLs](https://help.trmnl.com/en/articles/12385769-missing-data-in-multiple-polling-urls)
+must stay in home, work order. Shared Liquid captures the footer and script
+for each [Framework v3](https://trmnl.com/framework/docs/3.4/v3_upgrade_guide)
+layout. TRMNL supplies the view wrapper.
+
+Forecasts adapted from [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The plugin selects departure hours, converts units and derives wind labels
+and advice. Review the [API terms](https://api.met.no/doc/TermsOfService)
+and update the identifying user agent if publishing your own fork.

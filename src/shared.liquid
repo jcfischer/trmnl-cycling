@@ -1,8 +1,94 @@
-{% assign legs = 'To work|07:30|14|5|Tailwind,Home|17:30|19|65|Headwind' | split: ',' %}
-{% assign advice = 'Pack a rain jacket' %}
+{% assign fields = trmnl.plugin_settings.custom_fields_values %}
 {% capture footer %}
 <div class="title_bar">
   <span class="title">Bike or Train?</span>
-  <span class="instance">Sample data</span>
+  <span class="instance">MET Norway</span>
 </div>
+<script>
+(() => {
+  function forecast(home, work, times, zone, now) {
+    if (!zone || !times.every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || times[0] >= times[1])
+      throw Error('Check times and time zone')
+    const clock = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    })
+    const local = ms => clock.format(ms)
+    const current = local(now)
+    const today = current.slice(0,10)
+    const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0,10)
+    const day = current.slice(-5) > times[1] ? tomorrow : today
+    const hour = 3600000
+    const points = [home, work]
+    const updated = Math.min(...points.map(p => Date.parse(p?.properties?.meta?.updated_at)))
+    if (!Number.isFinite(updated)) throw Error('Forecast unavailable')
+    if (now - updated > 12 * hour || updated > now + 60000) throw Error('Forecast out of date')
+
+    const [[lon, lat], [toLon, toLat]] = points.map(p => p.geometry.coordinates)
+    if (![lon, lat, toLon, toLat].every(Number.isFinite) || (lon === toLon && lat === toLat))
+      throw Error('Check commute locations')
+    const east = ((toLon - lon + 540) % 360 - 180) * Math.cos((lat + toLat) * Math.PI / 360)
+    const outbound = (Math.atan2(east, toLat - lat) * 180 / Math.PI + 360) % 360
+
+    const rides = points.map((point, i) => {
+      const target = day + ' ' + times[i]
+      if (target < current) return null
+      const wallTime = text => Date.parse(text.replace(' ', 'T') + ':00Z')
+      const slot = point.properties.timeseries.find(row => {
+        const start = Date.parse(row.time)
+        if (!Number.isFinite(start) || start > now + 26 * hour) return false
+        const delta = wallTime(target) - wallTime(local(start))
+        return delta >= 0 && delta < hour && local(start + delta) === target
+      })
+      const details = slot?.data?.instant?.details
+      const temp = details?.air_temperature
+      const rain = slot?.data?.next_1_hours?.details?.precipitation_amount
+      const direction = details?.wind_from_direction
+      const speed = details?.wind_speed * 3.6
+      if (![temp, rain, direction, details?.wind_speed].every(Number.isFinite) ||
+          rain < 0 || speed < 0 || direction < 0 || direction > 360)
+        throw Error('Forecast unavailable')
+      const bearing = (outbound + i * 180) % 360
+      const angle = Math.abs(direction - bearing)
+      const wind = speed < 4 ? 'Calm' : angle <= 45 || angle >= 315 ? 'Headwind'
+        : angle >= 135 && angle <= 225 ? 'Tailwind' : 'Crosswind'
+      return {temp: Math.round(temp), rain, speed: Math.round(speed), wind}
+    })
+    const active = rides.filter(Boolean)
+    const advice = active.some(r => r.rain >= 2 || r.speed >= 35) ? 'Consider the train'
+      : active.some(r => r.temp <= 0) ? 'Freezing conditions'
+      : active.some(r => r.rain > 0) ? 'Pack a rain jacket'
+      : active.some(r => r.wind === 'Headwind' && r.speed >= 20) ? 'Allow extra time' : 'Bike · dry forecast'
+    return {rides, advice, day: day === today ? 'Today' : 'Tomorrow', updated: local(updated).slice(-5)}
+  }
+
+  const bar = document.currentScript.previousElementSibling
+  const layout = bar.previousElementSibling
+  const advice = layout.querySelector('[data-advice]')
+  const cards = layout.querySelector('[data-rides]')
+  try {
+    const times = [layout.dataset.outbound, layout.dataset.back]
+    const result = forecast(
+      {{ IDX_0 | json | default: 'null' | replace: '<', '\u003c' }},
+      {{ IDX_1 | json | default: 'null' | replace: '<', '\u003c' }},
+      times, layout.dataset.zone, Date.now())
+    advice.textContent = result.advice
+    bar.querySelector('.instance').textContent = 'MET Norway · ' + result.updated
+    layout.querySelectorAll('[data-leg]').forEach((card, i) => {
+      const ride = result.rides[i]
+      card.querySelector('[data-time]').textContent = (i ? 'Home' : 'Work') + ' · ' + times[i]
+      card.querySelector('[data-temp]').textContent = ride ? ride.temp + '°C' : 'Past'
+      if (!ride) return
+      card.querySelector('[data-rain]').textContent = ride.rain + ' mm'
+      card.querySelector('[data-wind]').textContent = ride.wind + ' · ' + ride.speed + ' km/h'
+    })
+    layout.querySelector('[data-day]').textContent = result.day
+    cards.hidden = false
+  } catch (error) {
+    cards.remove()
+    advice.textContent = error.constructor === Error ? error.message : 'Forecast unavailable'
+  }
+})()
+</script>
 {% endcapture %}
+{% capture options %}data-outbound="{{ fields.outbound_time | escape }}" data-back="{{ fields.return_time | escape }}" data-zone="{{ trmnl.user.time_zone_iana | escape }}"{% endcapture %}

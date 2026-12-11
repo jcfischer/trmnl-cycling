@@ -1,8 +1,53 @@
 name: Bike or Train?
-description: Compare cycling conditions on the way to work and back. Sample data only.
-strategy: static
-static_data: '{}'
+description: Compare the next ride to work and the ride back using local departure weather.
+strategy: polling
+polling_verb: GET
+polling_url: |-
+  https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={{home_lat}}&lon={{home_lon}}
+  https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={{work_lat}}&lon={{work_lon}}
+polling_headers: 'user-agent=BikeOrTrain/1.0 github.com/jcfischer'
 framework_version: latest
 no_screen_padding: 'no'
 dark_mode: 'no'
 refresh_interval: 60
+custom_fields:
+  - keyname: about
+    field_type: author_bio
+    name: About Bike or Train?
+    description: 'Forecasts adapted from <a href="https://api.met.no/">MET Norway</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Use nearby public landmarks. TRMNL sends both locations to MET Norway. Use decimal degrees with at most four decimal places and set your TRMNL time zone to the commute location.'
+  - keyname: home_lat
+    field_type: number
+    step: 0.0001
+    min: -90
+    max: 90
+    name: Home latitude
+    default: '47.3769'
+  - keyname: home_lon
+    field_type: number
+    step: 0.0001
+    min: -180
+    max: 180
+    name: Home longitude
+    default: '8.5417'
+  - keyname: work_lat
+    field_type: number
+    step: 0.0001
+    min: -90
+    max: 90
+    name: Work latitude
+    default: '47.395'
+  - keyname: work_lon
+    field_type: number
+    step: 0.0001
+    min: -180
+    max: 180
+    name: Work longitude
+    default: '8.512'
+  - keyname: outbound_time
+    field_type: string
+    name: Leave home (HH:MM)
+    default: '07:30'
+  - keyname: return_time
+    field_type: string
+    name: Leave work (HH:MM)
+    default: '17:30'

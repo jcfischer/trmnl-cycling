@@ -1,0 +1,67 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const source = fs.readFileSync(require.resolve('../src/shared.liquid'), 'utf8')
+const forecast = vm.runInNewContext(source.slice(source.indexOf('function forecast'), source.indexOf('  const bar')) + '\nforecast')
+
+function point(lat, hour, direction = 0, wind = 4, rain = 0, temp = 10) {
+  return {
+    geometry: { coordinates: [8, lat] },
+    properties: {
+      meta: { updated_at: '2026-03-29T00:00:00Z' },
+      timeseries: [{
+        time: '2026-03-29T' + hour + ':00:00Z',
+        data: {
+          instant: {details: {air_temperature: temp, wind_from_direction: direction, wind_speed: wind}},
+          next_1_hours: {details: {precipitation_amount: rain}}
+        }
+      }]
+    }
+  }
+}
+const ride = (home, work, now = '2026-03-29T00:10Z', times = ['07:30','17:30'], zone = 'Europe/Zurich') =>
+  forecast(home, work, times, zone, Date.parse(now))
+
+test('spring DST, two distinct locations, northbound and southbound', () => {
+  const result = ride(point(47,'05',350), point(48,'15',0,5,0.6,17))
+  assert.equal(result.rides[0].wind,'Headwind')
+  assert.equal(result.rides[1].wind,'Tailwind')
+  assert.equal(result.rides[1].speed,18)
+  assert.equal(result.rides[1].temp,17)
+  assert.equal(result.advice,'Pack a rain jacket')
+})
+test('wind sectors include their boundaries', () => {
+  for (const [angle, label] of [[45,'Headwind'],[90,'Crosswind'],[135,'Tailwind'],[225,'Tailwind'],[270,'Crosswind'],[315,'Headwind']]) {
+    const result = ride(point(47,'05',angle), point(48,'15',90,0))
+    assert.equal(result.rides[0].wind,label)
+    assert.equal(result.rides[1].wind,'Calm')
+  }
+})
+test('after departure, only the return affects advice', () => {
+  const result = ride(point(47,'05',0,5,3), point(48,'15'), '2026-03-29T06:00Z')
+  assert.equal(result.rides[0],null)
+  assert.equal(result.advice,'Bike · dry forecast')
+})
+test('next local day after both rides across a DST change', () => {
+  const points = [point(47,'05'), point(48,'15')]
+  for (const p of points) p.properties.meta.updated_at = '2026-03-28T18:00Z'
+  assert.equal(ride(...points,'2026-03-28T19:00Z').day,'Tomorrow')
+})
+test('fractional zone selects the containing UTC hour', () => {
+  assert.equal(ride(point(47,'01'),point(48,'11'),undefined,['07:10','17:10'],'Asia/Kathmandu').rides[1].temp,10)
+})
+test('heavy precipitation, strong wind, freezing and headwinds', () => {
+  for (const [speed,rain,temp,expected] of [[3,2,9,'Consider the train'],[10,0,8,'Consider the train'],[2,0,-1,'Freezing conditions'],[6,0,9,'Allow extra time']]) {
+    assert.equal(ride(point(47,'05',0,speed,rain,temp),point(48,'15')).advice,expected)
+  }
+})
+test('reject missing, stale or invalid forecasts and times', () => {
+  const work = point(48,'15')
+  assert.throws(()=>ride(null,work),/unavailable/)
+  assert.throws(()=>ride(point(47,'04'),work),/unavailable/)
+  assert.throws(()=>ride(point(47,'05',0,4,null),work),/unavailable/)
+  assert.throws(()=>ride(point(47,'05'),work,'2026-03-29T12:10Z'),/out of date/)
+  assert.throws(()=>ride(point(47,'05'),work,undefined,['7','17:30']),/Check times/)
+  assert.throws(()=>ride(point(48,'05'),work),/locations/)
+})
