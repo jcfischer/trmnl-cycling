@@ -3,8 +3,8 @@ description: Weather for your bike commute
 strategy: polling
 polling_verb: GET
 polling_url: |-
-  https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={{home_lat}}&lon={{home_lon}}
-  https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={{work_lat}}&lon={{work_lon}}
+  https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={{ home_location | split: ',' | first | strip | round: 4 }}&lon={{ home_location | split: ',' | last | strip | round: 4 }}
+  https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={{ work_location | split: ',' | first | strip | round: 4 }}&lon={{ work_location | split: ',' | last | strip | round: 4 }}
 polling_headers: 'user-agent=BikeOrTrain/1.0 github.com/jcfischer'
 framework_version: latest
 no_screen_padding: 'no'
@@ -14,35 +14,17 @@ custom_fields:
   - keyname: about
     field_type: author_bio
     name: About Bike or Train?
-    description: 'Forecasts adapted from <a href="https://api.met.no/">MET Norway</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Use nearby public landmarks. TRMNL sends both locations to MET Norway. Use decimal degrees with at most four decimal places. Times use the home location.'
-  - keyname: home_lat
-    field_type: number
-    step: 0.0001
-    min: -90
-    max: 90
-    name: Home latitude
-    default: '47.3769'
-  - keyname: home_lon
-    field_type: number
-    step: 0.0001
-    min: -180
-    max: 180
-    name: Home longitude
-    default: '8.5417'
-  - keyname: work_lat
-    field_type: number
-    step: 0.0001
-    min: -90
-    max: 90
-    name: Work latitude
-    default: '47.395'
-  - keyname: work_lon
-    field_type: number
-    step: 0.0001
-    min: -180
-    max: 180
-    name: Work longitude
-    default: '8.512'
+    description: 'Forecasts adapted from <a href="https://api.met.no/">MET Norway</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. TRMNL sends both locations to MET Norway. For privacy, choose nearby landmarks. Times use the home location.'
+  - keyname: home_location
+    field_type: lat_lon
+    name: Home location
+    default: '47.3769,8.5417'
+    help_text: Search for a city, address or postal code, or enter latitude,longitude.
+  - keyname: work_location
+    field_type: lat_lon
+    name: Work location
+    default: '47.395,8.512'
+    help_text: Choose a different point near work so the plugin can calculate wind direction.
   - keyname: outbound_time
     field_type: string
     name: Leave home (HH:MM)

@@ -15,10 +15,16 @@ as a private plugin.
 zip -j bike-or-train.zip src/settings.yml src/*.liquid
 ```
 
-Replace the two Zürich landmarks with points near your home and workplace.
-TRMNL sends these coordinates to MET Norway. For privacy, use nearby landmarks
-and keep the precision to four decimal places or fewer. The plugin estimates the
-home time zone locally from the forecast coordinates. Near a border or on
+Use **Home location** and **Work location** to search for a city, address
+or postal code. Pick a match from each list. You can also enter coordinates
+directly, for example `47.3769,8.5417`. If upgrading from the four numeric
+fields, reselect both locations. The defaults are two points in Zürich.
+
+Choose distinct points so the plugin can estimate the direction of travel.
+If you live and work in the same city, try two nearby public landmarks.
+TRMNL sends the coordinates to MET Norway rounded to four decimal places.
+
+The plugin estimates the home time zone locally from the forecast coordinates. Near a border or on
 an island, enter an IANA name such as `Asia/Singapore` in the override field
 if the estimate is wrong. Leave it blank for automatic detection. Both
 departures and the forecast update use home time regardless of the device
@@ -83,7 +89,8 @@ advice at render time.
 
 ## Development
 
-Run `node --test test/*.cjs` for the forecast checks. With
+Run `node --test test/*.cjs` for the forecast checks. Run `ruby test/locations.rb`
+with the Liquid and Minitest gems installed to verify the polling URLs. With
 [trmnlp](https://github.com/usetrmnl/trmnlp) installed, run `trmnlp lint`
 and `trmnlp serve`. Check the four sizes at http://localhost:4567.
 The [two polling URLs](https://help.trmnl.com/en/articles/12385769-missing-data-in-multiple-polling-urls)
