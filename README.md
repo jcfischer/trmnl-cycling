@@ -25,7 +25,7 @@ If you live and work in the same city, try two nearby public landmarks.
 TRMNL sends the coordinates to MET Norway rounded to four decimal places.
 
 The plugin estimates the home time zone locally from the forecast coordinates. Near a border or on
-an island, enter an IANA name such as `Asia/Singapore` in the override field
+an island, select the correct zone from **Home time zone override**
 if the estimate is wrong. Leave it blank for automatic detection. Both
 departures and the forecast update use home time regardless of the device
 time zone. Enter local times in 24-hour HH:MM format.

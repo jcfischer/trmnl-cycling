@@ -48,11 +48,10 @@ custom_fields:
       - Saturday
       - Sunday
   - keyname: zone_override
-    field_type: string
+    field_type: time_zone
     name: Home time zone override
     optional: true
-    placeholder: Asia/Singapore
-    help_text: Leave blank for automatic lookup. To override, enter an IANA name such as Europe/Zurich. Both rides use home time.
+    help_text: Leave blank to detect the time zone from home coordinates. Select a zone to override it for both rides.
   - keyname: min_temp
     field_type: number
     name: Minimum temperature (°C)

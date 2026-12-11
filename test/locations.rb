@@ -5,8 +5,22 @@ require 'minitest/autorun'
 class LocationTest < Minitest::Test
   def setup
     settings = YAML.safe_load(File.read(File.expand_path('../src/settings.yml', __dir__)))
-    @locations = settings.fetch('custom_fields').select { |field| field['field_type'] == 'lat_lon' }
+    @fields = settings.fetch('custom_fields')
+    @locations = @fields.select { |field| field['field_type'] == 'lat_lon' }
     @polling = Liquid::Template.parse(settings.fetch('polling_url'), error_mode: :strict)
+  end
+
+  def test_optional_time_zone_picker_passes_blank_or_selected_zone
+    field = @fields.find { |item| item['keyname'] == 'zone_override' }
+    assert_equal 'time_zone', field.fetch('field_type')
+    assert_equal true, field.fetch('optional')
+    assert_nil field['default']
+    shared = File.read(File.expand_path('../src/shared.liquid', __dir__))
+    template = Liquid::Template.parse(shared + '{{ options }}', error_mode: :strict)
+    [{}, {'zone_override' => ''}, {'zone_override' => 'Asia/Singapore'}].each do |values|
+      html = template.render!('trmnl' => {'plugin_settings' => {'custom_fields_values' => values}})
+      assert_includes html, %(data-zone="#{values['zone_override']}")
+    end
   end
 
   def urls(fields)
