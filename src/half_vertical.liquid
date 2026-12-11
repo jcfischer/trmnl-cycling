@@ -1,0 +1,15 @@
+<div class="layout layout--col gap">
+  <span class="title title--large">{{ advice }}</span>
+  <div class="flex flex--col gap">
+    {% for leg in legs %}
+      {% assign ride = leg | split: '|' %}
+      <div class="flex flex--col gap--small">
+        <span class="label label--inverted">{{ ride[0] }} · {{ ride[1] }}</span>
+        <span class="value value--small">{{ ride[2] }}°C</span>
+        <span class="title">{{ ride[3] }}% rain</span>
+        <span class="label">{{ ride[4] }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{{ footer }}

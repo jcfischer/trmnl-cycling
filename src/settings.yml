@@ -1,0 +1,8 @@
+name: Bike or Train?
+description: Compare cycling conditions on the way to work and back. Sample data only.
+strategy: static
+static_data: '{}'
+framework_version: latest
+no_screen_padding: 'no'
+dark_mode: 'no'
+refresh_interval: 60
