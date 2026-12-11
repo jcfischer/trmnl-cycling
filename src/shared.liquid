@@ -2,7 +2,18 @@
 <style>
   .screen--v2 .layout[data-cycle] > * { zoom: 1.25; }
   .screen--frame .layout[data-cycle] > * { zoom: 2.8; }
-  .screen--frame .title_bar[data-cycle] { zoom: 2; }
+  .screen--frame .title_bar[data-cycle] { zoom: 2.35; }
+  .screen--frame .layout[data-cycle] [data-leg] { zoom: 1.1; }
+  .screen--frame .layout[data-cycle] > :has([data-reason]),
+  .screen--frame .layout[data-cycle] > [data-weekend-hours] { zoom: 3.1; }
+  .screen--frame .layout[data-cycle] { row-gap: 26px; }
+  .layout[data-cycle] [data-weekend-hours]:not([hidden]) {
+    display: flex;
+    justify-content: space-around;
+    width: 94%;
+    border-top: 1px solid currentColor;
+    padding-top: 10px;
+  }
   .title_bar[data-cycle] .instance { color: inherit; }
   .layout[data-cycle] [data-icon] { align-self: center; }
 </style>
@@ -65,6 +76,24 @@
     const base = {weekday, day: dayLabel, updated}
     if (leisure) {
       const rows = rowsAt(home)
+      const [lon,lat] = home.geometry?.coordinates || []
+      if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90)
+        throw Error('Check home location')
+      function daylight(ms) {
+        const {PI, sin, cos} = Math
+        const rad = PI / 180
+        const year = new Date(ms).getUTCFullYear()
+        const jan = Date.UTC(year,0,1)
+        const g = 2 * PI * (ms - jan - 12 * hour) / (Date.UTC(year+1,0,1) - jan)
+        const correction = 229.18 * (0.000075 + 0.001868*cos(g) - 0.032077*sin(g)
+          - 0.014615*cos(2*g) - 0.040849*sin(2*g))
+        const decl = 0.006918 - 0.399912*cos(g) + 0.070257*sin(g)
+          - 0.006758*cos(2*g) + 0.000907*sin(2*g) - 0.002697*cos(3*g) + 0.00148*sin(3*g)
+        const utcMinutes = (ms % (24 * hour)) / 60000
+        const angle = ((utcMinutes + correction) / 4 + lon - 180) * rad
+        const elevationSine = sin(lat*rad)*sin(decl) + cos(lat*rad)*cos(decl)*cos(angle)
+        return elevationSine >= sin(-0.833 * rad)
+      }
       const windows = []
       for (const [i, first] of rows.entries()) {
         const last = rows[i+1]
@@ -73,13 +102,22 @@
         windows.push({first, last, rain: first.rain + last.rain, speed: Math.max(first.speed,last.speed)})
       }
       if (!windows.length) throw Error('No two-hour forecast')
-      const best = windows.filter(w => suitable(w.first) && suitable(w.last)).sort(compare)[0]
-      const {first,last} = best || windows[0]
+      const lit = windows.filter(w => daylight(w.first.start) && daylight(w.last.start) && daylight(w.last.start + hour))
+      const best = lit.filter(w => suitable(w.first) && suitable(w.last)).sort(compare)[0]
+      const {first,last} = best || lit[0] || windows[0]
+      const hours = [first,last]
+      for (let n = 1; n <= 2; n++) {
+        const before = rows.find(r => r.start === hours[0].start - hour)
+        const after = rows.find(r => r.start === hours.at(-1).start + hour)
+        if (before) hours.unshift(before)
+        if (after) hours.push(after)
+      }
       const range = first.time + '–' + local(last.start + hour).slice(-5)
       return {...base, mode: best ? 'Bike' : '', headline: best ? 'Ride ' + range : 'Skip the ride',
-        reason: best ? (best.rain ? 'Pack a rain jacket' : 'Dry near home') : 'No suitable two hours',
+        reason: best ? (best.rain ? 'Pack a rain jacket' : 'Dry near home') : lit.length ? 'No suitable two hours' : 'Too little daylight',
+        hours,
         labels: [first.time, last.time], rides: [first,last].map(r => ({
-          ...r, wind: r.speed < 4 ? 'Calm' : 'Wind', timeline: timeline(rows,r)
+          ...r, wind: r.speed < 4 ? 'Calm' : 'Wind'
         }))}
     }
 
@@ -173,21 +211,33 @@
         else arrow.setAttribute('transform', 'rotate(' + ride.arrow + ' 8 8)')
       }
       const strip = card.querySelector('[data-hours]')
-      if (strip) for (const row of ride.timeline) {
+      if (strip && result.hours) {
+        card.querySelector('.divider').remove()
+        strip.remove()
+      } else if (strip) renderHours(strip,ride.timeline)
+    })
+    const weekend = layout.querySelector('[data-weekend-hours]')
+    if (weekend && result.hours) {
+      renderHours(weekend,result.hours)
+      weekend.hidden = false
+    }
+    function renderHours(strip,rows) {
+      for (const row of rows) {
         const cell = document.createElement('div')
         cell.className = 'flex flex--col gap--xsmall'
-        for (const text of [row.time, Math.round(row.temp) + '°C', row.rain + ' mm']) {
+        const chosen = result.hours && result.mode && result.rides.some(ride => ride.start === row.start)
+        for (const text of [row.time, row.temp + '°C', row.rain + ' mm']) {
           const line = document.createElement('span')
-          line.className = 'label'
+          line.className = chosen && text === row.time ? 'label label--inverted' : 'label'
           line.textContent = text
           cell.append(line)
         }
         strip.append(cell)
       }
-    })
+    }
     const day = layout.querySelector('[data-day]')
     day.textContent = result.day
-    if (layout.querySelector('[data-hours]') && result.day !== result.weekday)
+    if (weekend && result.day !== result.weekday)
       day.textContent += ' · ' + result.weekday
     cards.hidden = false
   } catch (error) {

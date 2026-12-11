@@ -34,11 +34,17 @@ less precipitation, then lighter wind, then the time closest to the plan.
 After the planned return it previews the next scheduled day.
 
 On Saturdays and Sundays without a commute, the display looks for two
-consecutive hours near home between 08:00 and 18:00 local time. It ranks
-windows by total precipitation and then peak hourly wind. These hours
-are fixed and do not account for daylight. The two columns show the two
-hours, with wind speed only because there is no planned bearing. If no
-window meets the thresholds, the display shows the first available pair
+consecutive hours near home between 08:00 and 18:00 local time. It checks
+daylight at the start, midpoint and end using the home coordinates and
+[NOAA solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF).
+The estimate assumes a level horizon. Nearby mountains and buildings can
+shorten actual daylight. Commute times are independent of daylight.
+
+The display ranks suitable daylight windows by total precipitation and
+then peak hourly wind. The full screen highlights both recommended hours
+on a single timeline with up to two adjacent hours on either side.
+If no window qualifies, the display shows the first available daylight
+pair, or the first available forecast pair when daylight is too short,
 and suggests skipping the ride. After 16:00 it previews the next day.
 
 A pending leg lies beyond the hourly forecast range. The recommendation

@@ -120,3 +120,40 @@ test('return suggestion compares future departures and ignores an earlier dry sl
   assert.equal(result.rides[1].rain,3)
   assert.equal(result.rides[0].rain,0)
 })
+
+function winterWeekend(lat = 47.3769, lon = 8.5417, zone = 'Europe/Zurich') {
+  const home = point(lat,'07')
+  home.geometry.coordinates[0] = lon
+  home.properties.meta.updated_at = '2026-12-12T04:00Z'
+  home.properties.timeseries = Array.from({length: 12}, (_,i) => {
+    const row = point(lat,'00',0,12-i).properties.timeseries[0]
+    row.time = new Date(Date.UTC(2026,11,12,6+i)).toISOString()
+    return row
+  })
+  return forecast(home,null,['07:30','17:30'],zone,Date.parse('2026-12-12T05:00Z'))
+}
+
+test('Zürich winter ride ends before sunset even with calmer evening winds', () => {
+  const result = winterWeekend()
+  assert.equal(result.headline,'Ride 14:00–16:00')
+  const hours = result.hours.map(row => row.start)
+  assert.equal(new Set(hours).size,hours.length)
+  assert.ok(hours.length >= 4)
+  assert.ok(hours.every((t,i) => !i || t-hours[i-1] === 3600000))
+  assert.ok(result.rides.every(r => hours.includes(r.start)))
+})
+test('polar night yields no ride and southern summer permits the last window', () => {
+  assert.equal(winterWeekend(69.65,18.96,'Europe/Oslo').mode,'')
+  assert.equal(winterWeekend(-70,10,'UTC').headline,'Ride 16:00–18:00')
+})
+test('a dry hour before Zürich sunrise cannot start the ride', () => {
+  const home = point(47.38,'07')
+  home.properties.meta.updated_at = '2026-12-12T05:00Z'
+  home.properties.timeseries = [7,8,9].map(hour => {
+    const row = point(47.38,'00',0,hour-6).properties.timeseries[0]
+    row.time = new Date(Date.UTC(2026,11,12,hour)).toISOString()
+    return row
+  })
+  const result = forecast(home,null,['07:30','17:30'],'Europe/Zurich',Date.parse('2026-12-12T06:00Z'))
+  assert.equal(result.headline,'Ride 09:00–11:00')
+})
