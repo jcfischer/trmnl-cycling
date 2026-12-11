@@ -1,5 +1,5 @@
 name: Bike or Train?
-description: Compare the next ride to work and the ride back using local departure weather.
+description: Weather for your bike commute
 strategy: polling
 polling_verb: GET
 polling_url: |-
