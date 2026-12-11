@@ -56,7 +56,7 @@ custom_fields:
     name: Commute days
     multiple: true
     optional: true
-    help_text: Leave empty for every day. Hold Command or Ctrl to select multiple days.
+    help_text: Leave empty for Monday to Friday. Unselected weekend days show local ride windows. Hold Command or Ctrl to select multiple days.
     options:
       - Monday
       - Tuesday

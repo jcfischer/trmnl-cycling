@@ -1,6 +1,13 @@
 {% assign fields = trmnl.plugin_settings.custom_fields_values %}
+<style>
+  .screen--v2 .layout[data-cycle] > * { zoom: 1.25; }
+  .screen--frame .layout[data-cycle] > * { zoom: 2.8; }
+  .screen--frame .title_bar[data-cycle] { zoom: 2; }
+  .title_bar[data-cycle] .instance { color: inherit; }
+  .layout[data-cycle] [data-icon] { align-self: center; }
+</style>
 {% capture footer %}
-<div class="title_bar">
+<div class="title_bar" data-cycle>
   <span class="title">Bike or Train?</span>
   <span class="instance">MET Norway</span>
 </div>
@@ -18,59 +25,107 @@
     const today = current.slice(0,10)
     const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
     const selected = weekdays.filter(name => days.includes(name))
-    let offset = current.slice(-5) > times[1] ? 1 : 0
     const dateAt = n => new Date(Date.parse(today) + n * 86400000)
-    while (selected.length && !selected.includes(weekdays[dateAt(offset).getUTCDay()])) offset++
+    let offset = 0
+    let leisure = false
+    for (; offset <= 7; offset++) {
+      const index = dateAt(offset).getUTCDay()
+      const weekend = index === 0 || index === 6
+      const commute = selected.length ? selected.includes(weekdays[index]) : !weekend
+      leisure = weekend && !commute
+      if (!commute && !leisure) continue
+      if (offset || current.slice(-5) <= (leisure ? '16:00' : times[1])) break
+    }
     const day = dateAt(offset).toISOString().slice(0,10)
     const weekday = weekdays[dateAt(offset).getUTCDay()]
     const dayLabel = offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : weekday
     const hour = 3600000
-    const points = [home, work]
-    const updated = Math.min(...points.map(p => Date.parse(p?.properties?.meta?.updated_at)))
-    if (!Number.isFinite(updated)) throw Error('Forecast unavailable')
-    if (now - updated > 12 * hour || updated > now + 60000) throw Error('Forecast out of date')
+    const points = leisure ? [home] : [home, work]
+    const updates = points.map(p => Date.parse(p?.properties?.meta?.updated_at))
+    if (!updates.every(Number.isFinite)) throw Error('Forecast unavailable')
+    if (updates.some(t => now - t > 12 * hour || t > now + 60000)) throw Error('Forecast out of date')
+    const updated = local(Math.min(...updates)).slice(-5)
+    const wallTime = text => Date.parse(text.replace(' ', 'T') + ':00Z')
+    const rowsAt = point => point.properties.timeseries.map(row => {
+      const start = Date.parse(row.time)
+      const details = row.data?.instant?.details
+      const temp = details?.air_temperature
+      const rain = row.data?.next_1_hours?.details?.precipitation_amount
+      const direction = details?.wind_from_direction
+      const speed = details?.wind_speed
+      if (![start, temp, rain, direction, speed].every(Number.isFinite) ||
+          rain < 0 || speed < 0 || direction < 0 || direction > 360) return null
+      const stamp = local(start)
+      return {start, stamp, time: stamp.slice(-5), temp: Math.round(temp), rain,
+        direction, speed: Math.round(speed * 3.6)}
+    }).filter(Boolean)
+    const suitable = r => r.temp > 0 && r.speed < 35 && r.rain < 2
+    const compare = (a,b) => a.rain - b.rain || a.speed - b.speed
+    const timeline = (rows, slot) => rows.filter(r => Math.abs(r.start - slot.start) <= hour)
+    const base = {weekday, day: dayLabel, updated}
+    if (leisure) {
+      const rows = rowsAt(home)
+      const windows = []
+      for (const [i, first] of rows.entries()) {
+        const last = rows[i+1]
+        if (!last || last.start - first.start !== hour || first.start < now ||
+            first.stamp < day + ' 08:00' || first.stamp > day + ' 16:00') continue
+        windows.push({first, last, rain: first.rain + last.rain, speed: Math.max(first.speed,last.speed)})
+      }
+      if (!windows.length) throw Error('No two-hour forecast')
+      const best = windows.filter(w => suitable(w.first) && suitable(w.last)).sort(compare)[0]
+      const {first,last} = best || windows[0]
+      const range = first.time + '–' + local(last.start + hour).slice(-5)
+      return {...base, mode: best ? 'Bike' : '', headline: best ? 'Ride ' + range : 'Skip the ride',
+        reason: best ? (best.rain ? 'Pack a rain jacket' : 'Dry near home') : 'No suitable two hours',
+        labels: [first.time, last.time], rides: [first,last].map(r => ({
+          ...r, wind: r.speed < 4 ? 'Calm' : 'Wind', timeline: timeline(rows,r)
+        }))}
+    }
 
     const [[lon, lat], [toLon, toLat]] = points.map(p => p.geometry.coordinates)
     if (![lon, lat, toLon, toLat].every(Number.isFinite) || (lon === toLon && lat === toLat))
       throw Error('Check commute locations')
     const east = ((toLon - lon + 540) % 360 - 180) * Math.cos((lat + toLat) * Math.PI / 360)
     const outbound = (Math.atan2(east, toLat - lat) * 180 / Math.PI + 360) % 360
-
-    const rides = points.map((point, i) => {
-      const target = day + ' ' + times[i]
-      if (target < current) return null
-      const wallTime = text => Date.parse(text.replace(' ', 'T') + ':00Z')
-      const rows = point.properties.timeseries
-      const slot = rows.find(row => {
-        const start = Date.parse(row.time)
-        if (!Number.isFinite(start)) return false
-        const delta = wallTime(target) - wallTime(local(start))
-        return delta >= 0 && delta < hour && local(start + delta) === target
+    const rows = points.map(rowsAt)
+    function rideAt(i, target) {
+      const slot = rows[i].find(row => {
+        const delta = wallTime(target) - wallTime(row.stamp)
+        return delta >= 0 && delta < hour && local(row.start + delta) === target
       })
-      const lastHourly = rows.filter(row => row.data?.next_1_hours).at(-1)
-      if (offset >= 2 && lastHourly && wallTime(target) >= wallTime(local(Date.parse(lastHourly.time))) + hour)
-        return {pending: true}
-      const details = slot?.data?.instant?.details
-      const temp = details?.air_temperature
-      const rain = slot?.data?.next_1_hours?.details?.precipitation_amount
-      const direction = details?.wind_from_direction
-      const speed = details?.wind_speed * 3.6
-      if (![temp, rain, direction, details?.wind_speed].every(Number.isFinite) ||
-          rain < 0 || speed < 0 || direction < 0 || direction > 360)
-        throw Error('Forecast unavailable')
+      if (!slot) return null
       const bearing = (outbound + i * 180) % 360
-      const angle = Math.abs(direction - bearing)
-      const wind = speed < 4 ? 'Calm' : angle <= 45 || angle >= 315 ? 'Headwind'
+      const angle = Math.abs(slot.direction - bearing)
+      const wind = slot.speed < 4 ? 'Calm' : angle <= 45 || angle >= 315 ? 'Headwind'
         : angle >= 135 && angle <= 225 ? 'Tailwind' : 'Crosswind'
-      const timeline = rows.filter(row => Math.abs(Date.parse(row.time) - Date.parse(slot.time)) <= hour)
-        .map(row => ({
-          time: local(Date.parse(row.time)).slice(-5),
-          temp: row.data?.instant?.details?.air_temperature,
-          rain: row.data?.next_1_hours?.details?.precipitation_amount
-        })).filter(row => Number.isFinite(row.temp) && Number.isFinite(row.rain))
-      const arrow = Math.round((direction + 180 - bearing) / 45) * 45
-      return {temp: Math.round(temp), rain, speed: Math.round(speed), wind, arrow, timeline}
+      const arrow = Math.round((slot.direction + 180 - bearing) / 45) * 45
+      return {...slot, wind, arrow, timeline: timeline(rows[i],slot), departure: target.slice(-5)}
+    }
+    const labels = ['To work · ' + times[0], 'Home · ' + times[1]]
+    const rides = times.map((time,i) => {
+      const target = day + ' ' + time
+      if (target < current) return null
+      const ride = rideAt(i,target)
+      if (ride) return ride
+      const last = rows[i].at(-1)
+      if (offset >= 2 && last && wallTime(target) >= wallTime(last.stamp) + hour)
+        return {pending: true}
+      throw Error('Forecast unavailable')
     })
+    if (!rides[0]) {
+      const planned = day + ' ' + times[1]
+      const choices = [0,-1,1,-2,2].map(n => new Date(wallTime(planned) + n * hour)
+        .toISOString().slice(0,16).replace('T',' '))
+        .filter(t => t >= current && t.startsWith(day))
+        .map(t => rideAt(1,t)).filter(r => r && suitable(r))
+      const best = choices.sort(compare)[0]
+      if (best && best.departure !== times[1]) {
+        return {...base, mode: 'Bike', headline: 'Ride at ' + best.departure,
+          reason: best.rain ? 'Pack a rain jacket' : 'Dry ride home',
+          labels: ['Best · ' + best.departure, 'Planned · ' + times[1]], rides: [best,rides[1]]}
+      }
+    }
     const active = rides.filter(Boolean)
     const [mode, reason] = active.some(r => r.pending) ? ['', 'Awaiting hourly forecast']
       : active.some(r => r.temp <= 0) ? ['Train', 'Freezing conditions']
@@ -79,7 +134,7 @@
       : active.some(r => r.rain > 0) ? ['Bike', 'Pack a rain jacket']
       : active.some(r => r.wind === 'Headwind' && r.speed >= 20) ? ['Bike', 'Allow extra time']
       : ['Bike', 'Dry forecast']
-    return {rides, mode, reason, weekday, day: dayLabel, updated: local(updated).slice(-5)}
+    return {...base, rides, labels, mode, reason, headline: !rides[0] && mode === 'Bike' ? 'Ride at ' + times[1] : ''}
   }
 
   const bar = document.currentScript.previousElementSibling
@@ -92,10 +147,10 @@
       {{ IDX_0 | json | default: 'null' | replace: '<', '\u003c' }},
       {{ IDX_1 | json | default: 'null' | replace: '<', '\u003c' }},
       times, layout.dataset.zone, Date.now(), layout.dataset.days)
-    advice.textContent = result.mode ? 'Take the ' + result.mode.toLowerCase() : result.reason
+    advice.textContent = result.headline || (result.mode ? 'Take the ' + result.mode.toLowerCase() : result.reason)
+    if (result.headline || result.mode) layout.querySelector('[data-reason]').textContent = result.reason
     if (result.mode) {
       if (layout.querySelector('[data-hours]')) advice.className = 'value value--large'
-      layout.querySelector('[data-reason]').textContent = result.reason
       layout.querySelector('[data-icon]').innerHTML = result.mode === 'Train'
         ? '<rect x="5" y="2" width="22" height="23" rx="5"/><path d="M5 15h22M16 3v12M10 25l-4 5m16-5 4 5M10 20h2m8 0h2"/>'
         : '<circle cx="7" cy="22" r="6"/><circle cx="25" cy="22" r="6"/><path d="M7 22l6-11 5 11H7m11 0 5-11H13l-2-4M8 7h6m11 15L21 5h5"/>'
@@ -103,7 +158,7 @@
     bar.querySelector('.instance').textContent = 'MET Norway · ' + result.updated
     layout.querySelectorAll('[data-leg]').forEach((card, i) => {
       const ride = result.rides[i]
-      card.querySelector('[data-time]').textContent = (i ? 'Home' : 'To work') + ' · ' + times[i]
+      card.querySelector('[data-time]').textContent = result.labels[i]
       if (!ride || ride.pending) {
         card.querySelector('[data-details]').textContent = ride ? 'Pending' : 'Departed'
         return
@@ -114,7 +169,7 @@
       if (wind) {
         wind.textContent = ride.wind + ' · ' + ride.speed + ' km/h'
         const arrow = card.querySelector('[data-arrow]')
-        if (ride.wind === 'Calm') arrow.remove()
+        if (ride.wind === 'Calm' || ride.arrow == null) arrow.parentElement.remove()
         else arrow.setAttribute('transform', 'rotate(' + ride.arrow + ' 8 8)')
       }
       const strip = card.querySelector('[data-hours]')
@@ -144,7 +199,7 @@
 })()
 </script>
 {% endcapture %}
-{% capture options %}data-days="{{ fields.commute_days | join: ',' | escape }}" data-outbound="{{ fields.outbound_time | escape }}" data-back="{{ fields.return_time | escape }}" data-zone="{{ trmnl.user.time_zone_iana | escape }}"{% endcapture %}
+{% capture options %}data-cycle data-days="{{ fields.commute_days | join: ',' | escape }}" data-outbound="{{ fields.outbound_time | escape }}" data-back="{{ fields.return_time | escape }}" data-zone="{{ trmnl.user.time_zone_iana | escape }}"{% endcapture %}
 {% capture decision %}
   <div class="flex gap--small">
     <svg data-icon width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"></svg>

@@ -23,12 +23,27 @@ The ride home must start later on the same day.
 
 ## How to read the display
 
-Select your commute days or leave the selection empty for every day.
-After the first departure, only the return affects advice. After the second,
-both cards switch to the next selected day. A pending leg is beyond the
-hourly forecast range. The recommendation waits until both upcoming rides
-are covered. The full screen also shows the adjacent forecast hours when
-available. The quadrant omits wind details.
+With no days selected, Monday through Friday are commute days. Selecting
+days replaces that schedule. Select all seven to commute daily.
+
+Before the morning departure, both legs determine the recommendation.
+Afterwards, the display compares departures up to two hours either side
+of the planned return in one-hour steps. It excludes past departures,
+freezing conditions, strong winds and heavy precipitation. It prefers
+less precipitation, then lighter wind, then the time closest to the plan.
+After the planned return it previews the next scheduled day.
+
+On Saturdays and Sundays without a commute, the display looks for two
+consecutive hours near home between 08:00 and 18:00 local time. It ranks
+windows by total precipitation and then peak hourly wind. These hours
+are fixed and do not account for daylight. The two columns show the two
+hours, with wind speed only because there is no planned bearing. If no
+window meets the thresholds, the display shows the first available pair
+and suggests skipping the ride. After 16:00 it previews the next day.
+
+A pending leg lies beyond the hourly forecast range. The recommendation
+waits until both upcoming rides are covered. The full screen also shows
+adjacent hours when available. The quadrant omits wind details.
 Forecasts use the hour starting on the UTC hour boundary containing the ride.
 They describe the departure points, not road conditions along the route.
 
