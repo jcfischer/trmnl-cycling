@@ -1,15 +1,16 @@
-<div class="layout layout--col gap--small" {{ options }}>
-  <div class="flex gap--small">
-    <span class="label" data-day></span>
-    <span class="title title--large" data-advice>Forecast unavailable</span>
-  </div>
+<div class="layout layout--col gap" {{ options }}>
+  {{ decision }}
   <div class="grid grid--cols-2" data-rides hidden>
     {% for index in (1..2) %}
       <div class="flex flex--col gap--small" data-leg>
-        <span class="label label--inverted" data-time></span>
-        <span class="value value--large" data-temp></span>
-        <span class="label" data-rain></span>
-        <span class="label" data-wind></span>
+        <span class="title" data-time></span>
+        <div class="flex flex--col gap--small" data-details>
+          <span class="value" data-temp></span>
+          <div class="flex gap--small">{{ precipitation }}</div>
+          {{ wind }}
+          <div class="divider"></div>
+          <div class="flex gap--large" data-hours></div>
+        </div>
       </div>
     {% endfor %}
   </div>

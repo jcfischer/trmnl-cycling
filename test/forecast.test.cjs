@@ -29,7 +29,8 @@ test('spring DST, two distinct locations, northbound and southbound', () => {
   assert.equal(result.rides[1].wind,'Tailwind')
   assert.equal(result.rides[1].speed,18)
   assert.equal(result.rides[1].temp,17)
-  assert.equal(result.advice,'Pack a rain jacket')
+  assert.equal(result.mode,'Bike')
+  assert.equal(result.reason,'Pack a rain jacket')
 })
 test('wind sectors include their boundaries', () => {
   for (const [angle, label] of [[45,'Headwind'],[90,'Crosswind'],[135,'Tailwind'],[225,'Tailwind'],[270,'Crosswind'],[315,'Headwind']]) {
@@ -41,7 +42,8 @@ test('wind sectors include their boundaries', () => {
 test('after departure, only the return affects advice', () => {
   const result = ride(point(47,'05',0,5,3), point(48,'15'), '2026-03-29T06:00Z')
   assert.equal(result.rides[0],null)
-  assert.equal(result.advice,'Bike · dry forecast')
+  assert.equal(result.mode,'Bike')
+  assert.equal(result.reason,'Dry forecast')
 })
 test('next local day after both rides across a DST change', () => {
   const points = [point(47,'05'), point(48,'15')]
@@ -52,8 +54,8 @@ test('fractional zone selects the containing UTC hour', () => {
   assert.equal(ride(point(47,'01'),point(48,'11'),undefined,['07:10','17:10'],'Asia/Kathmandu').rides[1].temp,10)
 })
 test('heavy precipitation, strong wind, freezing and headwinds', () => {
-  for (const [speed,rain,temp,expected] of [[3,2,9,'Consider the train'],[10,0,8,'Consider the train'],[2,0,-1,'Freezing conditions'],[6,0,9,'Allow extra time']]) {
-    assert.equal(ride(point(47,'05',0,speed,rain,temp),point(48,'15')).advice,expected)
+  for (const [speed,rain,temp,expected] of [[3,2,9,'Train'],[10,0,8,'Train'],[2,0,-1,'Train'],[6,0,9,'Bike']]) {
+    assert.equal(ride(point(47,'05',0,speed,rain,temp),point(48,'15')).mode,expected)
   }
 })
 test('reject missing, stale or invalid forecasts and times', () => {
@@ -64,4 +66,22 @@ test('reject missing, stale or invalid forecasts and times', () => {
   assert.throws(()=>ride(point(47,'05'),work,'2026-03-29T12:10Z'),/out of date/)
   assert.throws(()=>ride(point(47,'05'),work,undefined,['7','17:30']),/Check times/)
   assert.throws(()=>ride(point(48,'05'),work),/locations/)
+})
+test('freezing forecast recommends the train and gives a reason', () => {
+  const result = ride(point(47,'05',90,4,0,-1), point(48,'15'))
+  assert.equal(result.mode,'Train')
+  assert.equal(result.reason,'Freezing conditions')
+  assert.equal(result.rides[0].arrow,270)
+  assert.equal(result.rides[0].timeline[0].time,'07:00')
+})
+test('Friday evening skips the weekend and waits for Monday evening data', () => {
+  const points = [point(47,'05'),point(48,'15')]
+  for (const p of points) p.properties.meta.updated_at = '2026-03-27T19:00Z'
+  points[0].properties.timeseries[0].time = '2026-03-30T05:00Z'
+  const next = () => forecast(...points,['07:30','17:30'],'Europe/Zurich',Date.parse('2026-03-27T20:00Z'),'Monday,Wednesday,Friday')
+  assert.equal(next().day,'Monday')
+  assert.equal(next().rides[1].pending,true)
+  assert.equal(next().mode,'')
+  points[1].properties.timeseries[0].time = '2026-03-30T15:00Z'
+  assert.equal(next().mode,'Bike')
 })

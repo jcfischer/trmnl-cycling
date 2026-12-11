@@ -2,7 +2,7 @@
 
 This TRMNL recipe compares the forecast at home when you leave for work
 with the forecast at work when you leave for home. It polls hourly without
-an API key. Each card shows temperature, forecast precipitation in millimetres
+an API key. The larger layouts show temperature, forecast precipitation in millimetres
 for the hour containing departure, wind relative to the ride and total wind
 speed. The footer shows the older of the two model updates in local time.
 
@@ -23,19 +23,24 @@ The ride home must start later on the same day.
 
 ## How to read the display
 
-The display covers every day, including weekends. After the first departure,
-only the return affects advice. After the second, both cards switch to tomorrow.
+Select your commute days or leave the selection empty for every day.
+After the first departure, only the return affects advice. After the second,
+both cards switch to the next selected day. A pending leg is beyond the
+hourly forecast range. The recommendation waits until both upcoming rides
+are covered. The full screen also shows the adjacent forecast hours when
+available. The quadrant omits wind details.
 Forecasts use the hour starting on the UTC hour boundary containing the ride.
 They describe the departure points, not road conditions along the route.
 
 Wind direction refers to where wind comes from. The plugin estimates a straight
 line between the points and reverses it for the trip home. Wind within 45°
 of the direction of travel is a headwind. The opposite sector is a tailwind.
-Other directions are crosswinds. Speeds below 4 km/h count as calm.
+Other directions are crosswinds. Arrows show where the wind blows relative
+to the bike, with the rider facing up. Speeds below 4 km/h count as calm.
 
 The advice uses illustrative thresholds, in order of priority. It suggests
-the train from 2 mm of precipitation or 35 km/h of wind, flags temperatures
-at or below 0°C, suggests a jacket for lighter precipitation, then allows
+the train for temperatures at or below 0°C, wind from 35 km/h or precipitation
+from 2 mm. It suggests a jacket for lighter precipitation, then allows
 extra time for headwinds from 20 km/h. Temperatures and wind speeds are
 rounded for these comparisons. A missing required forecast or a model update
 older than 12 hours suppresses advice when the template renders.

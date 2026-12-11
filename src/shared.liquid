@@ -6,7 +6,7 @@
 </div>
 <script>
 (() => {
-  function forecast(home, work, times, zone, now) {
+  function forecast(home, work, times, zone, now, days = '') {
     if (!zone || !times.every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || times[0] >= times[1])
       throw Error('Check times and time zone')
     const clock = new Intl.DateTimeFormat('sv-SE', {
@@ -16,8 +16,14 @@
     const local = ms => clock.format(ms)
     const current = local(now)
     const today = current.slice(0,10)
-    const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0,10)
-    const day = current.slice(-5) > times[1] ? tomorrow : today
+    const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
+    const selected = weekdays.filter(name => days.includes(name))
+    let offset = current.slice(-5) > times[1] ? 1 : 0
+    const dateAt = n => new Date(Date.parse(today) + n * 86400000)
+    while (selected.length && !selected.includes(weekdays[dateAt(offset).getUTCDay()])) offset++
+    const day = dateAt(offset).toISOString().slice(0,10)
+    const weekday = weekdays[dateAt(offset).getUTCDay()]
+    const dayLabel = offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : weekday
     const hour = 3600000
     const points = [home, work]
     const updated = Math.min(...points.map(p => Date.parse(p?.properties?.meta?.updated_at)))
@@ -34,12 +40,16 @@
       const target = day + ' ' + times[i]
       if (target < current) return null
       const wallTime = text => Date.parse(text.replace(' ', 'T') + ':00Z')
-      const slot = point.properties.timeseries.find(row => {
+      const rows = point.properties.timeseries
+      const slot = rows.find(row => {
         const start = Date.parse(row.time)
-        if (!Number.isFinite(start) || start > now + 26 * hour) return false
+        if (!Number.isFinite(start)) return false
         const delta = wallTime(target) - wallTime(local(start))
         return delta >= 0 && delta < hour && local(start + delta) === target
       })
+      const lastHourly = rows.filter(row => row.data?.next_1_hours).at(-1)
+      if (offset >= 2 && lastHourly && wallTime(target) >= wallTime(local(Date.parse(lastHourly.time))) + hour)
+        return {pending: true}
       const details = slot?.data?.instant?.details
       const temp = details?.air_temperature
       const rain = slot?.data?.next_1_hours?.details?.precipitation_amount
@@ -52,14 +62,24 @@
       const angle = Math.abs(direction - bearing)
       const wind = speed < 4 ? 'Calm' : angle <= 45 || angle >= 315 ? 'Headwind'
         : angle >= 135 && angle <= 225 ? 'Tailwind' : 'Crosswind'
-      return {temp: Math.round(temp), rain, speed: Math.round(speed), wind}
+      const timeline = rows.filter(row => Math.abs(Date.parse(row.time) - Date.parse(slot.time)) <= hour)
+        .map(row => ({
+          time: local(Date.parse(row.time)).slice(-5),
+          temp: row.data?.instant?.details?.air_temperature,
+          rain: row.data?.next_1_hours?.details?.precipitation_amount
+        })).filter(row => Number.isFinite(row.temp) && Number.isFinite(row.rain))
+      const arrow = Math.round((direction + 180 - bearing) / 45) * 45
+      return {temp: Math.round(temp), rain, speed: Math.round(speed), wind, arrow, timeline}
     })
     const active = rides.filter(Boolean)
-    const advice = active.some(r => r.rain >= 2 || r.speed >= 35) ? 'Consider the train'
-      : active.some(r => r.temp <= 0) ? 'Freezing conditions'
-      : active.some(r => r.rain > 0) ? 'Pack a rain jacket'
-      : active.some(r => r.wind === 'Headwind' && r.speed >= 20) ? 'Allow extra time' : 'Bike · dry forecast'
-    return {rides, advice, day: day === today ? 'Today' : 'Tomorrow', updated: local(updated).slice(-5)}
+    const [mode, reason] = active.some(r => r.pending) ? ['', 'Awaiting hourly forecast']
+      : active.some(r => r.temp <= 0) ? ['Train', 'Freezing conditions']
+      : active.some(r => r.speed >= 35) ? ['Train', 'Strong winds']
+      : active.some(r => r.rain >= 2) ? ['Train', 'Heavy precipitation']
+      : active.some(r => r.rain > 0) ? ['Bike', 'Pack a rain jacket']
+      : active.some(r => r.wind === 'Headwind' && r.speed >= 20) ? ['Bike', 'Allow extra time']
+      : ['Bike', 'Dry forecast']
+    return {rides, mode, reason, weekday, day: dayLabel, updated: local(updated).slice(-5)}
   }
 
   const bar = document.currentScript.previousElementSibling
@@ -71,24 +91,77 @@
     const result = forecast(
       {{ IDX_0 | json | default: 'null' | replace: '<', '\u003c' }},
       {{ IDX_1 | json | default: 'null' | replace: '<', '\u003c' }},
-      times, layout.dataset.zone, Date.now())
-    advice.textContent = result.advice
+      times, layout.dataset.zone, Date.now(), layout.dataset.days)
+    advice.textContent = result.mode ? 'Take the ' + result.mode.toLowerCase() : result.reason
+    if (result.mode) {
+      if (layout.querySelector('[data-hours]')) advice.className = 'value value--large'
+      layout.querySelector('[data-reason]').textContent = result.reason
+      layout.querySelector('[data-icon]').innerHTML = result.mode === 'Train'
+        ? '<rect x="5" y="2" width="22" height="23" rx="5"/><path d="M5 15h22M16 3v12M10 25l-4 5m16-5 4 5M10 20h2m8 0h2"/>'
+        : '<circle cx="7" cy="22" r="6"/><circle cx="25" cy="22" r="6"/><path d="M7 22l6-11 5 11H7m11 0 5-11H13l-2-4M8 7h6m11 15L21 5h5"/>'
+    } else layout.querySelector('[data-icon]').remove()
     bar.querySelector('.instance').textContent = 'MET Norway · ' + result.updated
     layout.querySelectorAll('[data-leg]').forEach((card, i) => {
       const ride = result.rides[i]
-      card.querySelector('[data-time]').textContent = (i ? 'Home' : 'Work') + ' · ' + times[i]
-      card.querySelector('[data-temp]').textContent = ride ? ride.temp + '°C' : 'Past'
-      if (!ride) return
+      card.querySelector('[data-time]').textContent = (i ? 'Home' : 'To work') + ' · ' + times[i]
+      if (!ride || ride.pending) {
+        card.querySelector('[data-details]').textContent = ride ? 'Pending' : 'Departed'
+        return
+      }
+      card.querySelector('[data-temp]').textContent = ride.temp + '°C'
       card.querySelector('[data-rain]').textContent = ride.rain + ' mm'
-      card.querySelector('[data-wind]').textContent = ride.wind + ' · ' + ride.speed + ' km/h'
+      const wind = card.querySelector('[data-wind]')
+      if (wind) {
+        wind.textContent = ride.wind + ' · ' + ride.speed + ' km/h'
+        const arrow = card.querySelector('[data-arrow]')
+        if (ride.wind === 'Calm') arrow.remove()
+        else arrow.setAttribute('transform', 'rotate(' + ride.arrow + ' 8 8)')
+      }
+      const strip = card.querySelector('[data-hours]')
+      if (strip) for (const row of ride.timeline) {
+        const cell = document.createElement('div')
+        cell.className = 'flex flex--col gap--xsmall'
+        for (const text of [row.time, Math.round(row.temp) + '°C', row.rain + ' mm']) {
+          const line = document.createElement('span')
+          line.className = 'label'
+          line.textContent = text
+          cell.append(line)
+        }
+        strip.append(cell)
+      }
     })
-    layout.querySelector('[data-day]').textContent = result.day
+    const day = layout.querySelector('[data-day]')
+    day.textContent = result.day
+    if (layout.querySelector('[data-hours]') && result.day !== result.weekday)
+      day.textContent += ' · ' + result.weekday
     cards.hidden = false
   } catch (error) {
     cards.remove()
+    layout.querySelector('[data-icon]')?.remove()
+    layout.querySelector('[data-reason]').remove()
     advice.textContent = error.constructor === Error ? error.message : 'Forecast unavailable'
   }
 })()
 </script>
 {% endcapture %}
-{% capture options %}data-outbound="{{ fields.outbound_time | escape }}" data-back="{{ fields.return_time | escape }}" data-zone="{{ trmnl.user.time_zone_iana | escape }}"{% endcapture %}
+{% capture options %}data-days="{{ fields.commute_days | join: ',' | escape }}" data-outbound="{{ fields.outbound_time | escape }}" data-back="{{ fields.return_time | escape }}" data-zone="{{ trmnl.user.time_zone_iana | escape }}"{% endcapture %}
+{% capture decision %}
+  <div class="flex gap--small">
+    <svg data-icon width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"></svg>
+    <span class="title title--large" data-advice>Forecast unavailable</span>
+  </div>
+  <div class="flex gap--small">
+    <span class="label label--inverted" data-day></span>
+    <span class="label" data-reason></span>
+  </div>
+{% endcapture %}
+{% capture precipitation %}
+  <svg width="14" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2Q2 9 2 11a6 6 0 0 0 12 0Q14 9 8 2Z"/></svg>
+  <span class="label" data-rain></span>
+{% endcapture %}
+{% capture wind %}
+  <div class="flex gap--small">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path data-arrow d="M8 15V2M2 8l6-6 6 6"/></svg>
+    <span class="label" data-wind></span>
+  </div>
+{% endcapture %}

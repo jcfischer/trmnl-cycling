@@ -51,3 +51,17 @@ custom_fields:
     field_type: string
     name: Leave work (HH:MM)
     default: '17:30'
+  - keyname: commute_days
+    field_type: select
+    name: Commute days
+    multiple: true
+    optional: true
+    help_text: Leave empty for every day. Hold Command or Ctrl to select multiple days.
+    options:
+      - Monday
+      - Tuesday
+      - Wednesday
+      - Thursday
+      - Friday
+      - Saturday
+      - Sunday
