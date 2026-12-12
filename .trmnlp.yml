@@ -1,6 +1,7 @@
 watch: [src, .trmnlp.yml]
 time_zone: Europe/Zurich
 custom_fields:
+  units: metric
   home_location: '47.3769,8.5417'
   work_location: '47.395,8.512'
   outbound_time: '07:30'

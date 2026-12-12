@@ -79,6 +79,16 @@ to the bike, with the rider facing up. Speeds below 4 km/h count as calm.
 
 These preferences apply to commute and recreational forecasts.
 
+Choose **Metric** (°C, km/h, mm), **Imperial** (°F, mph, in) or **UK** (°C, mph, mm).
+The choice applies to both ride cards and hourly forecasts. Inches display to two
+decimal places, with trace amounts shown as `<0.01 in`.
+
+Imperial temperature and precipitation limits and the shared UK/Imperial wind
+limit are optional overrides. Leave them blank to use your saved metric limits.
+For example, 32°F and 89.6°F match the default temperature limits. A zero rain
+limit allows dry rides only. Recommendations use metric values before display
+rounding, so a rounded value on the screen can appear equal to a limit.
+
 | Preference | Default | A ride is excluded when |
 | --- | --- | --- |
 | Minimum temperature | 0°C | Temperature is at or below the minimum |

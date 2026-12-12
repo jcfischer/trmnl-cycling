@@ -54,17 +54,36 @@ custom_fields:
     name: Home time zone override
     optional: true
     help_text: Leave blank to detect the time zone from home coordinates. Select a zone to override it for both rides.
+  - keyname: units
+    field_type: select
+    name: Units
+    options:
+      - Metric (°C, km/h, mm): metric
+      - Imperial (°F, mph, in): imperial
+      - UK (°C, mph, mm): uk
+    default: metric
+    help_text: Changing units keeps your metric limits unless you enter overrides below.
+    conditional_validation:
+      - when: imperial
+        hidden: [min_temp, max_temp, max_rain, max_wind]
+        visible: [min_f, max_f, rain_in, wind_mph]
+      - when: uk
+        hidden: [max_wind]
+        visible: [wind_mph]
   - keyname: min_temp
+    optional: true
     field_type: number
     name: Minimum temperature (°C)
     default: '0'
     help_text: Skip rides at or below this temperature.
   - keyname: max_temp
+    optional: true
     field_type: number
     name: Maximum temperature (°C)
     default: '32'
     help_text: Skip rides above this temperature.
   - keyname: max_rain
+    optional: true
     field_type: number
     name: Hourly precipitation limit (mm)
     min: 0
@@ -72,11 +91,38 @@ custom_fields:
     default: '2'
     help_text: Skip rides at or above this amount. Set to zero for dry rides only.
   - keyname: max_wind
+    optional: true
     field_type: number
     name: Wind speed limit (km/h)
     min: 1
     default: '35'
     help_text: Skip rides at or above this speed.
+  - keyname: min_f
+    field_type: number
+    name: Minimum temperature (°F)
+    optional: true
+    step: 0.1
+    help_text: Skip at or below this limit. Blank uses the metric setting (default 32°F).
+  - keyname: max_f
+    field_type: number
+    name: Maximum temperature (°F)
+    optional: true
+    step: 0.1
+    help_text: Skip above this limit. Blank uses the metric setting (default 89.6°F).
+  - keyname: rain_in
+    field_type: number
+    name: Hourly precipitation limit (in)
+    optional: true
+    min: 0
+    step: 0.01
+    help_text: Skip at or above this amount. Zero means dry only. Blank uses the metric setting (default about 0.08 in).
+  - keyname: wind_mph
+    field_type: number
+    name: Wind speed limit (mph)
+    optional: true
+    min: 1
+    step: 0.1
+    help_text: Skip at or above this speed. Blank uses the metric setting (default about 22 mph).
   - keyname: ride_hours
     field_type: number
     name: Recreational ride duration (hours)

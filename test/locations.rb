@@ -46,3 +46,21 @@ class LocationTest < Minitest::Test
     ], urls('home_location' => '-33.86882, 151.209296', 'work_location' => '51.50741,-0.12779')
   end
 end
+
+class UnitsImportTest < Minitest::Test
+  def test_units_and_thresholds_reach_the_layout
+    fields = YAML.safe_load(File.read(File.expand_path('../src/settings.yml', __dir__))).fetch('custom_fields')
+    units = fields.find { |f| f['keyname'] == 'units' }
+    assert_equal 'metric', units.fetch('default')
+    assert_equal %w[metric imperial uk], units.fetch('options').flat_map(&:values)
+    optional = fields.select { |f| f['optional'] }.map { |f| f['keyname'] }
+    units.fetch('conditional_validation').each do |rule|
+      assert_empty (rule.fetch('visible') + rule.fetch('hidden')) - optional
+    end
+    shared = File.read(File.expand_path('../src/shared.liquid', __dir__))
+    template = Liquid::Template.parse(shared + '{{ options }}', error_mode: :strict)
+    values = {'units'=>'imperial','min_f'=>'32','max_f'=>'89.6','rain_in'=>'0','wind_mph'=>'20'}
+    html = template.render!('trmnl'=>{'plugin_settings'=>{'custom_fields_values'=>values}})
+    values.each { |key,value| assert_includes html, %(data-#{key.tr('_','-')}="#{value}") }
+  end
+end

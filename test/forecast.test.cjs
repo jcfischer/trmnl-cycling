@@ -200,3 +200,44 @@ test('recreational rides check every hour, including the middle of a longer ride
   assert.equal(run(3).mode,'')
   assert.equal(run(2).headline,'Ride 12:00–14:00')
 })
+
+const weatherUnits = vm.runInNewContext(source.slice(source.indexOf('function weatherUnits'), source.indexOf('  const bar')) + '\nweatherUnits')
+
+test('weather labels cover metric fallback, UK and imperial including trace rain', () => {
+  const labels = units => {
+    const u = weatherUnits({units})
+    return [u.temperature(-5),u.wind(35),u.rain(1)]
+  }
+  assert.deepEqual(labels(),['-5°C','35 km/h','1 mm'])
+  assert.deepEqual(labels('uk'),['-5°C','22 mph','1 mm'])
+  assert.deepEqual(labels('imperial'),['23°F','22 mph','0.04 in'])
+  const {rain} = weatherUnits({units:'imperial'})
+  assert.equal(rain(0),'0 in')
+  assert.equal(rain(0.1),'<0.01 in')
+  assert.equal(rain(25.4),'1.00 in')
+})
+
+test('switching display preserves custom metric limits and ignores inactive overrides', () => {
+  const fields = {minTemp:'2', maxTemp:'30', maxWind:'28', maxRain:'0.4', duration:'3'}
+  for (const units of ['metric','uk','imperial']) {
+    const {prefs} = weatherUnits({...fields,units,minF:'',windMph:' '})
+    assert.deepEqual({...prefs},{minTemp:2,maxTemp:30,maxWind:28,maxRain:0.4,duration:3})
+  }
+  const uk = weatherUnits({...fields,units:'uk',windMph:'20',minF:'0',rainIn:'0'})
+  assert.equal(uk.prefs.maxWind,32.18688)
+  assert.equal(uk.prefs.minTemp,2)
+  assert.equal(uk.prefs.maxRain,0.4)
+})
+
+test('imperial overrides respect inclusive and exclusive metric boundaries', () => {
+  const {prefs} = weatherUnits({units:'imperial',minF:'32',maxF:'89.6',rainIn:'0.05',windMph:'10'})
+  assert.deepEqual({...prefs},{minTemp:0,maxTemp:32,maxRain:1.27,maxWind:16.09344})
+  const mode = (temp,rain=0,wind=4) => forecast(point(47,'05',0,wind,rain,temp),point(48,'15'),
+    ['07:30','17:30'],'Europe/Zurich',Date.parse('2026-03-29T00:10Z'),'Sunday',prefs).mode
+  assert.equal(mode(32),'Bike')
+  assert.equal(mode(33),'Train')
+  assert.equal(mode(0),'Train')
+  assert.equal(mode(10,1.27),'Train')
+  assert.equal(mode(10,0,5),'Train')
+  assert.equal(weatherUnits({units:'imperial',rainIn:'0',maxRain:'2'}).prefs.maxRain,0)
+})
