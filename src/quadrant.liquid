@@ -3,9 +3,9 @@
   <div class="grid grid--cols-2 portrait:grid--cols-1" data-rides hidden>
     {% for index in (1..2) %}
       <div class="flex flex--col gap--small" data-leg>
-        <span class="label" data-time></span>
+        <span class="label lg:label--large" data-time></span>
         <div class="flex gap--small" data-details>
-          <span class="title" data-temp></span>
+          <span class="title lg:title--large" data-temp></span>
           {{ precipitation }}
         </div>
       </div>

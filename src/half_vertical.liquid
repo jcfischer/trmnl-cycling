@@ -3,9 +3,9 @@
   <div class="flex flex--col gap--large" data-rides hidden>
     {% for index in (1..2) %}
       <div class="flex flex--col gap--small" data-leg>
-        <span class="title" data-time></span>
+        <span class="title lg:title--large" data-time></span>
         <div class="flex flex--col gap--small" data-details>
-          <span class="value value--small" data-temp></span>
+          <span class="value value--small lg:value--base" data-temp></span>
           <div class="flex gap--small">{{ precipitation }}</div>
           {{ wind }}
         </div>

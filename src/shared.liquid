@@ -1,17 +1,23 @@
 {% assign fields = trmnl.plugin_settings.custom_fields_values %}
 <style>
-  .screen--v2 .layout[data-cycle] > * { zoom: 1.25; }
   .screen--portrait .layout[data-cycle] [data-rides] { row-gap: 20px; }
-  .screen--portrait .layout[data-cycle],
-  .screen--portrait .title_bar[data-cycle] { container: cycle / inline-size; }
+  .screen--portrait .layout[data-cycle] { container: cycle / inline-size; }
   @container cycle (max-width: 500px) {
-    .layout[data-cycle] [data-advice] { font-size: min(9cqw, 30px); text-align: center; }
-    .layout[data-cycle] [data-advice].value { font-size: 9cqw; }
+    .layout[data-cycle] [data-advice] { text-align: center; }
     .layout[data-cycle] [data-icon] { width: 11cqw; height: 11cqw; flex-shrink: 0; }
   }
   @container cycle (max-width: 300px) {
-    .title_bar[data-cycle] .title, .title_bar[data-cycle] .instance { font-size: 11px; }
     .layout[data-cycle] [data-reason] { text-align: center; }
+  }
+  .screen--portrait :is(.view--half_vertical, .view--quadrant) .title_bar[data-cycle] {
+    flex-wrap: wrap;
+    justify-content: space-around;
+    row-gap: 0;
+  }
+  .screen--portrait :is(.view--half_vertical, .view--quadrant) .title_bar[data-cycle] > span {
+    flex: none;
+    margin: 0;
+    padding-block: 0;
   }
   .screen--frame .layout[data-cycle] > * { zoom: 2.8; }
   .screen--frame .title_bar[data-cycle] { zoom: 2.35; }
@@ -267,7 +273,7 @@
     if (result.mode) {
       const icon = layout.querySelector('[data-icon]')
       if (layout.querySelector('[data-hours]')) {
-        advice.className = 'value value--large'
+        advice.className = 'value value--large lg:value--xlarge portrait:value--small lg:portrait:value--base'
         if (result.mode === 'Bike') {
           icon.setAttribute('width', '60')
           icon.setAttribute('height', '60')
@@ -316,7 +322,8 @@
         const chosen = result.selectedHours?.includes(row.start)
         for (const text of [row.time, units.temperature(row.temp), units.rain(row.rain)]) {
           const line = document.createElement('span')
-          line.className = chosen && text === row.time ? 'label label--inverted' : 'label'
+          line.className = 'label lg:label--large'
+          if (chosen && text === row.time) line.classList.add('label--inverted')
           line.textContent = text
           cell.append(line)
         }
@@ -346,20 +353,20 @@ data-duration="{{ fields.ride_hours | escape }}"{% endcapture %}
 {% capture decision %}
   <div class="flex gap--small">
     <svg data-icon width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"></svg>
-    <span class="title title--large" data-advice>Forecast unavailable</span>
+    <span class="title title--large lg:title--xxlarge portrait:title--small lg:portrait:title--large" data-advice>Forecast unavailable</span>
   </div>
   <div class="flex gap--small">
-    <span class="label label--inverted" data-day></span>
-    <span class="label" data-reason></span>
+    <span class="label label--inverted lg:label--large" data-day></span>
+    <span class="description lg:description--large" data-reason></span>
   </div>
 {% endcapture %}
 {% capture precipitation %}
   <svg width="14" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2Q2 9 2 11a6 6 0 0 0 12 0Q14 9 8 2Z"/></svg>
-  <span class="label" data-rain></span>
+  <span class="label lg:label--large" data-rain></span>
 {% endcapture %}
 {% capture wind %}
   <div class="flex gap--small">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path data-arrow d="M8 15V2M2 8l6-6 6 6"/></svg>
-    <span class="label" data-wind></span>
+    <span class="label lg:label--large" data-wind></span>
   </div>
 {% endcapture %}
