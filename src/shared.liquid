@@ -2,6 +2,17 @@
 <style>
   .screen--v2 .layout[data-cycle] > * { zoom: 1.25; }
   .screen--portrait .layout[data-cycle] [data-rides] { row-gap: 20px; }
+  .screen--portrait .layout[data-cycle],
+  .screen--portrait .title_bar[data-cycle] { container: cycle / inline-size; }
+  @container cycle (max-width: 500px) {
+    .layout[data-cycle] [data-advice] { font-size: min(9cqw, 30px); text-align: center; }
+    .layout[data-cycle] [data-advice].value { font-size: 9cqw; }
+    .layout[data-cycle] [data-icon] { width: 11cqw; height: 11cqw; flex-shrink: 0; }
+  }
+  @container cycle (max-width: 300px) {
+    .title_bar[data-cycle] .title, .title_bar[data-cycle] .instance { font-size: 11px; }
+    .layout[data-cycle] [data-reason] { text-align: center; }
+  }
   .screen--frame .layout[data-cycle] > * { zoom: 2.8; }
   .screen--frame .title_bar[data-cycle] { zoom: 2.35; }
   .screen--frame .layout[data-cycle] [data-leg] { zoom: 1.1; }
