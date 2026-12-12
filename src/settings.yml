@@ -14,6 +14,7 @@ custom_fields:
   - keyname: about
     field_type: author_bio
     name: About Bike or Train?
+    category: sports,travel
     github_url: https://github.com/jcfischer/trmnl-cycling
     description: 'Forecasts adapted from <a href="https://api.met.no/">MET Norway</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. TRMNL sends both locations to MET Norway. For privacy, choose nearby landmarks. Times use the home location.'
   - keyname: home_location
